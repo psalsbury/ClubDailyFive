@@ -13,7 +13,8 @@ from zoneinfo import ZoneInfo
 
 UK = ZoneInfo('Europe/London')
 CACHE = os.getenv('MATCHDAY_CACHE', '/var/lib/clubdailyfive/matchday-cache')
-BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
+BASE = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer'
+FALLBACK = ('site.web.api.espn.com', 'site.api.espn.com')  # the old host has answered 403 since 2 Dec 2026
 # League first, then cups and Europe (competition name used in the question).
 COMPETITIONS = [('eng.1', None), ('eng.2', None), ('eng.fa', 'FA Cup'), ('eng.league_cup', 'League Cup'),
                 ('uefa.champions', 'Champions League'), ('uefa.europa', 'Europa League'), ('uefa.europa.conf', 'Conference League')]
@@ -31,7 +32,7 @@ def _get(url: str, max_age: int) -> dict:
     last = None
     for attempt in range(3):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
+            req = urllib.request.Request(url.replace(FALLBACK[0], FALLBACK[attempt % 2], 1), headers={'User-Agent': UA, 'Accept': 'application/json'})
             data = json.load(urllib.request.urlopen(req, timeout=30))
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(data, f)

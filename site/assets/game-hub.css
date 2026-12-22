@@ -154,3 +154,14 @@
 .club-quiz-index nav a{color:#a9b2c4;font-size:.85rem;text-decoration:none;padding:6px 10px;border:1px solid #273650;border-radius:9px}
 .club-quiz-index nav a:hover,.club-quiz-index nav a:focus-visible{color:#f7f8fc;border-color:#ffcc33}
 @media(max-width:600px){.club-quiz-index{width:calc(100% - 28px)}}
+/* Quick play: a returning player's club and the two league quizzes. */
+.quick-play{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px;flex-shrink:0}
+.quick-play a,.mix-pick{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 14px;border:1px solid #2a4566;border-radius:12px;background:#0f1d33;color:#f7f8fc;text-decoration:none;font-size:1rem;font-weight:750;line-height:1.25}
+.quick-play a:hover,.quick-play a:focus-visible,.mix-pick:hover,.mix-pick:focus-visible{border-color:#ffcc33}
+.quick-play b,.mix-pick b{margin-left:auto;color:#ffcc33}
+.quick-play .quick-club{grid-column:1/-1;border-color:#ffcc33}.quick-club img{width:32px;height:32px;object-fit:contain}
+.quick-club img[src*="/derby-county.png"],.quick-club img[src*="/swansea-city.png"]{filter:brightness(0) invert(1)}
+.quick-play [hidden],.mix-pick[hidden]{display:none!important}
+.mix-pick{margin:0 0 14px;color:#a9c3e3;font-weight:500}.mix-pick strong{display:block;color:#f7f8fc;font-weight:800}
+.club-quiz-index p a{color:#ffcc33}
+@media(max-width:600px){.quick-play{gap:8px;margin-bottom:10px}.quick-play a{min-height:44px;padding:6px 12px;font-size:.9rem}}

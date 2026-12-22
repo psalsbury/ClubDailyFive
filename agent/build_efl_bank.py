@@ -202,7 +202,9 @@ def main():
         for r,y,n in appearances[slug]:
             p=profiles.get(r['player_id'])
             if not p:continue
-            player=re.sub(r' \(\d+\)$','',p['player_name']);label=f'{y}-{str(y+1)[-2:]}'
+            player=re.sub(r' \(\d+\)$','',p['player_name'])
+            if not player:continue  # some names (O'Shea, O'Connor) are blank in the source
+            label=f'{y}-{str(y+1)[-2:]}'
             url=f'https://www.transfermarkt.com/{p["player_slug"]}/leistungsdatendetails/spieler/{r["player_id"]}/saison/{y}/verein/{r["team_id"]}/wettbewerb/{r["competition_id"]}'
             candidates['player_appearances'].append((f'How many {r["competition_name"]} appearances did {player} make for {name} in {label}?',n,[v for v in (n-3,n-2,n-1,n+1,n+2,n+3) if 0<=v<=46],f'v4bank|efl|player_appearances|{slug}|{y}-{r["player_id"]}',url,'Transfermarkt season appearance records',None))
         # Source facts get separate identities, not hundreds of wording variants.

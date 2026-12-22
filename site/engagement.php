@@ -12,12 +12,13 @@ $d=json_decode(file_get_contents('php://input'),true);
 if(!is_array($d))respond(422,false);
 $club=(string)($d['club']??'');$event=(string)($d['event']??'');$game=(string)($d['game']??'daily');
 $q=new PDO('sqlite:/var/lib/clubdailyfive/clubquiz.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$q->exec('PRAGMA busy_timeout=3000');
-$c=$q->prepare('SELECT id FROM clubs WHERE slug=? AND active=1');$c->execute([$club]);$cid=$c->fetchColumn();if(!$cid)respond(422,false);
+$c=$q->prepare('SELECT id FROM clubs WHERE slug=? AND active=1');$c->execute([$club]);$cid=$c->fetchColumn();
+require __DIR__.'/mix-lib.php';$mix=isset(cdf_mixes()[$club]);if(!$cid&&!$mix)respond(422,false);
 $a=new PDO('sqlite:/var/lib/clubdailyfive/analytics.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$a->exec('PRAGMA busy_timeout=3000');
 if($event==='report'){
  $reason=(string)($d['reason']??'');$qid=filter_var($d['question_id']??null,FILTER_VALIDATE_INT);$date=(string)($d['quiz_date']??'');
  if(!in_array($reason,['incorrect','outdated','repeated'],true)||!$qid)respond(422,false);
- $v=$q->prepare('SELECT 1 FROM daily_questions WHERE club_id=? AND quiz_date=? AND question_id=?');$v->execute([$cid,$date,$qid]);if(!$v->fetchColumn())respond(422,false);
+ $v=$q->prepare($mix?'SELECT 1 FROM mix_rounds WHERE league=? AND quiz_date=? AND question_id=?':'SELECT 1 FROM daily_questions WHERE club_id=? AND quiz_date=? AND question_id=?');$v->execute([$mix?$club:$cid,$date,$qid]);if(!$v->fetchColumn())respond(422,false);
  $s=$a->prepare('INSERT OR IGNORE INTO question_reports(question_id,club_slug,quiz_date,reason) VALUES(?,?,?,?)');$s->execute([$qid,$club,$date,$reason]);
  if($s->rowCount()===1){
   $reportId=(int)$a->lastInsertId();
@@ -25,13 +26,13 @@ if($event==='report'){
    require_once __DIR__.'/report-notification.php';
    $detail=$q->prepare('SELECT question_text,options_json,correct_index,explanation,source_url FROM questions WHERE id=?');$detail->execute([$qid]);
    $question=$detail->fetch(PDO::FETCH_ASSOC);
-   $clubName=$q->prepare('SELECT name FROM clubs WHERE id=?');$clubName->execute([$cid]);
+   $clubName=$q->prepare('SELECT c.name FROM clubs c JOIN questions q ON q.club_id=c.id WHERE q.id=?');$clubName->execute([$qid]);
    if(!$question||!notifyQuestionReport($question,(string)$clubName->fetchColumn(),$date,$reason,$reportId))error_log('ClubDailyFive report notification could not be queued: '.$reportId);
   }catch(Throwable $e){error_log('ClubDailyFive report notification failed: '.$reportId);}
  }
  respond(200,true);
 }
-if(!in_array($game,['daily','wordle'],true)||!in_array($event,['selected','started','completed','shared'],true)||($d['play_date']??'')!==date('Y-m-d'))respond(422,false);
+if(!in_array($game,['daily','wordle'],true)||!in_array($event,['selected','started','completed','shared','challenged'],true)||($d['play_date']??'')!==date('Y-m-d'))respond(422,false);
 $a->beginTransaction();
 if($event==='started'&&($d['active_day']??false)===true){
  $a->prepare('INSERT INTO returning_activity(event_date,active,returned_count) VALUES(?,1,?) ON CONFLICT(event_date) DO UPDATE SET active=active+1,returned_count=returned_count+excluded.returned_count')->execute([date('Y-m-d'),($d['returning']??false)===true?1:0]);

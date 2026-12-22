@@ -41,6 +41,8 @@ AddType application/manifest+json .webmanifest
 
   # Permanent, descriptive search landing pages and clean game URLs.
   RewriteRule ^clubs/([a-z0-9-]+)/?$ seo.php?type=club&club=$1 [L,QSA]
+  RewriteRule ^daily-five/(premier-league|championship)$ https://clubdailyfive.com/$1-quiz [R=301,L,NE]
+  RewriteRule ^(premier-league|championship)-quiz$ index.php?club=$1 [L,QSA]
   RewriteRule ^daily-five/([a-z0-9-]+)/?$ index.php?club=$1 [L,QSA]
   RewriteRule ^player-wordle/([a-z0-9-]+)/?$ player-wordle/game.php?club=$1 [L,QSA]
   RewriteRule ^sitemap\.xml$ sitemap.php [L]
@@ -61,6 +63,9 @@ AddType application/manifest+json .webmanifest
 </IfModule>
 
 <Files "leagues-lib.php">
+  Require all denied
+</Files>
+<Files "mix-lib.php">
   Require all denied
 </Files>
 <Files "push-lib.php">

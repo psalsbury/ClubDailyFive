@@ -10,9 +10,9 @@ $base = 'https://clubdailyfive.com';
 $today = (new DateTimeImmutable('now', new DateTimeZone('Europe/London')))->format('Y-m-d');
 $quizDates = $pdo->query("SELECT c.slug,MAX(d.quiz_date) AS updated FROM clubs c JOIN daily_questions d ON d.club_id=c.id WHERE d.quiz_date<=date('now') GROUP BY c.slug")->fetchAll(PDO::FETCH_KEY_PAIR);
 $playerDates = $wordle->query("SELECT c.slug,MAX(d.game_date) AS updated FROM clubs c JOIN daily_game d ON d.club_id=c.id WHERE d.game_date<=date('now') GROUP BY c.slug")->fetchAll(PDO::FETCH_KEY_PAIR);
-$modified = [];
+$modified = ['/premier-league-quiz' => $today, '/championship-quiz' => $today];
 $templateDate = date('Y-m-d', (int)filemtime(__DIR__.'/seo.php'));
-$urls = ['/', '/daily-football-quiz', '/player-wordle-game', '/about', '/how-it-works', '/privacy', '/contact'];
+$urls = ['/', '/daily-football-quiz', '/player-wordle-game', '/premier-league-quiz', '/championship-quiz', '/about', '/how-it-works', '/privacy', '/contact'];
 foreach ($clubs as $slug) {
     $clubUrl = '/clubs/' . rawurlencode((string)$slug);
     $urls[] = $clubUrl;

@@ -14,7 +14,7 @@ $isBot = (bool)preg_match('/bot|crawl|spider|slurp|Google-|facebookexternalhit|h
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $club = (string)($_GET['club'] ?? '');
-        if (!isset(lg_clubs()[$club])) fail('Unknown club');
+        if (!isset(lg_clubs()[$club]) && !isset(cdf_mixes()[$club])) fail('Unknown club');
         out(['ok' => true] + lg_stats_payload($club, null, null));
     }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Method not allowed', 405);
@@ -31,7 +31,7 @@ try {
         case 'result': {
             // Count a finished round. Choices are re-marked on the server against today's round.
             $club = (string)($d['club'] ?? '');
-            if (!isset(lg_clubs()[$club])) fail('Unknown club');
+            if (!isset(lg_clubs()[$club]) && !isset(cdf_mixes()[$club])) fail('Unknown club');
             if (($d['play_date'] ?? '') !== lg_today()) fail('This round has finished');
             $choices = $d['choices'] ?? null;
             $answers = lg_today_answers($club);

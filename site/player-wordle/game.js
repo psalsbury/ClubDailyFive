@@ -129,7 +129,7 @@ async function finish(won){
   sh.hidden=false;
   document.querySelector('#choose-club').hidden=false;
   sh.onclick=async()=>{
-    let t='Player Wordle — '+GAME.name+' — '+GAME.date+'\n'+(won?attempts:'X')+'/5\n'+marks.join('\n')+'\n🔥 Streak '+streak;
+    let t='Player Wordle — '+GAME.name+' — '+GAME.date+'\n'+(won?attempts:'X')+'/5\n'+marks.join('\n')+(streak>1?'\n🔥 '+streak:'')+'\nCan you get today’s player?\nhttps://clubdailyfive.com/player-wordle/'+GAME.club;
     if(navigator.share)navigator.share({text:t}).then(()=>window.cdfEvent?.(funnelClub,'wordle','shared')).catch(()=>{});
     else{await navigator.clipboard.writeText(t).then(()=>window.cdfEvent?.(funnelClub,'wordle','shared'));sh.textContent='Copied!'}
   }

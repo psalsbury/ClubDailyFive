@@ -5,6 +5,7 @@ declare(strict_types=1);
 if (realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) { http_response_code(404); exit; }
 date_default_timezone_set('Europe/London');
 
+require_once __DIR__ . '/mix-lib.php';
 define('LG_DB', getenv('CDF_LEAGUES_DB') ?: '/var/lib/clubdailyfive/leagues.sqlite');
 const LG_QUIZ_DB = '/var/lib/clubdailyfive/clubquiz.sqlite';
 const LG_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -49,6 +50,10 @@ function lg_clubs(): array {
 
 /** Correct answer indexes for the round a club is serving today (same rule as index.php). */
 function lg_today_answers(string $slug): ?array {
+    if (isset(cdf_mixes()[$slug])) {
+        $a = array_map(fn($q) => (int)$q['correct_index'], cdf_mix_round(lg_quiz_db(), $slug, lg_today()));
+        return count($a) === 5 ? $a : null;
+    }
     $club = lg_clubs()[$slug] ?? null;
     if (!$club) return null;
     $q = lg_quiz_db();

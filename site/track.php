@@ -15,7 +15,10 @@ if (!in_array($event, ['selected','started','completed','shown'], true) || $club
 $quiz = new PDO('sqlite:/var/lib/clubdailyfive/clubquiz.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $check = $quiz->prepare('SELECT id FROM clubs WHERE slug=? AND active=1');
 $check->execute([$club]);
-if (!($clubId = $check->fetchColumn())) { http_response_code(422); echo '{"ok":false}'; exit; }
+require __DIR__ . '/mix-lib.php';
+$mix = isset(cdf_mixes()[$club]);
+if ($mix && $event === 'shown') { echo '{"ok":true}'; exit; } // league quizzes don't use up a club's questions
+if (!($clubId = $check->fetchColumn()) && !$mix) { http_response_code(422); echo '{"ok":false}'; exit; }
 // Count a question at most once per UK day, regardless of refreshes/players.
 // Publication alone never consumes a question.
 if ($event === 'shown') {

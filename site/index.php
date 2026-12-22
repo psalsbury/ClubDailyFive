@@ -12,6 +12,7 @@ function db(): PDO {
 
 function h(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 
+require __DIR__.'/mix-lib.php';
 $pdo = db();
 $clubs = $pdo->query("SELECT slug,name,accent,logo_path,league FROM clubs WHERE active=1 ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $wordleDb = new PDO('sqlite:/var/lib/clubdailyfive/player-wordle/game.sqlite3', null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
@@ -23,16 +24,21 @@ $selectedGame = in_array((string)($_GET['game'] ?? ''), ['daily','wordle'], true
 $slug = preg_replace('/[^a-z0-9-]/', '', strtolower((string)($_GET['club'] ?? '')));
 $club = null;
 if ($slug !== '') {
-    $stmt = $pdo->prepare('SELECT id,slug,name,accent,logo_path FROM clubs WHERE slug=? AND active=1');
+    $stmt = $pdo->prepare('SELECT id,slug,name,accent,logo_path,league FROM clubs WHERE slug=? AND active=1');
     $stmt->execute([$slug]);
-    $club = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    $club = $stmt->fetch(PDO::FETCH_ASSOC) ?: (cdf_mixes()[$slug] ?? null);
 }
 
+$mix = !empty($club['mix']);
 if ($slug !== '' && !$club) { http_response_code(404); }
 $questions = [];
 $quizDate = (new DateTimeImmutable('now', new DateTimeZone('Europe/London')))->format('Y-m-d');
 $sourceQuizDate = $quizDate;
-if ($club) {
+if ($mix) {
+    $questions = cdf_mix_round($pdo, $club['slug'], $quizDate);
+    $previousDate = (new DateTimeImmutable($quizDate))->modify('-1 day')->format('Y-m-d');
+    $previousRound = cdf_mix_round($pdo, $club['slug'], $previousDate, false);
+} elseif ($club) {
     // Always serve the newest complete round. A failed or partial midnight
     // publication must never leave a club with an empty quiz.
     $dateStmt = $pdo->prepare('SELECT quiz_date
@@ -53,7 +59,7 @@ if ($club) {
 $dateLabel = (new DateTimeImmutable($quizDate))->format('j F Y');
 $canonicalUrl = 'https://clubdailyfive.com/';
 if ($club) {
-    $canonicalUrl .= 'daily-five/' . rawurlencode((string)$club['slug']);
+    $canonicalUrl = 'https://clubdailyfive.com' . cdf_quiz_path((string)$club['slug']);
 }
 $pageTitle = $club
     ? 'Today’s ' . $club['name'] . ' Daily Five – 5 Questions | ClubDailyFive'
@@ -61,6 +67,11 @@ $pageTitle = $club
 $pageDescription = $club
     ? 'Play today’s five ' . $club['name'] . ' questions on players, matches, managers, trophies and club history. A new round every day at midnight UK time.'
     : 'Play two free daily football games for your club: Daily Five football trivia and Player Wordle. Premier League and Championship challenges every day.';
+if ($mix) {
+    $pageTitle = $club['name'] . ' Quiz – 5 New Questions Every Day | ClubDailyFive';
+    $pageDescription = 'Free daily ' . $club['name'] . ' quiz: five new questions about five different clubs every day. See your score, then challenge your mates to beat it. No sign-up.';
+}
+$ogImage = '/assets/' . ($club ? 'og/' . $club['slug'] . '.jpg' : 'games/og-games.jpg');
 if (!$club && $selectedGame !== '') {
     $canonicalUrl = 'https://clubdailyfive.com/' . ($selectedGame === 'daily' ? 'daily-football-quiz' : 'player-wordle-game');
     $pageTitle = $selectedGame === 'daily' ? 'Daily Football Quiz – Choose Your Club | ClubDailyFive' : 'Player Wordle – Choose Your Football Club | ClubDailyFive';
@@ -71,7 +82,7 @@ if (!$club && $selectedGame !== '') {
 $structuredData = [
     '@context' => 'https://schema.org',
     '@type' => $club ? 'Game' : ($selectedGame !== '' ? 'CollectionPage' : 'WebSite'),
-    'name' => $club ? $club['name'] . ' Daily Five' : ($selectedGame !== '' ? $pageTitle : 'ClubDailyFive'),
+    'name' => $club ? $club['name'] . ($mix ? ' Quiz' : ' Daily Five') : ($selectedGame !== '' ? $pageTitle : 'ClubDailyFive'),
     'url' => $canonicalUrl,
     'description' => $pageDescription,
     'inLanguage' => 'en-GB',
@@ -96,7 +107,7 @@ if (!$club && $selectedGame !== '') {
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icon-192.png">
-<?php if (!$club): ?><link rel="stylesheet" href="/assets/game-hub.css?v=20261012-1"><?php endif ?>
+<?php if (!$club): ?><link rel="stylesheet" href="/assets/game-hub.css?v=20261222-1"><?php endif ?>
 <script src="/pwa.js" defer></script><script src="/engagement.js?v=2"></script>
 <link rel="canonical" href="<?= h($canonicalUrl) ?>">
 <title><?= h($pageTitle) ?></title>
@@ -105,7 +116,7 @@ if (!$club && $selectedGame !== '') {
 <meta property="og:title" content="<?= h($pageTitle) ?>">
 <meta property="og:description" content="<?= h($pageDescription) ?>">
 <meta property="og:url" content="<?= h($canonicalUrl) ?>">
-<meta property="og:image" content="https://clubdailyfive.com/assets/games/og-games.jpg">
+<meta property="og:image" content="https://clubdailyfive.com<?= h($ogImage) ?>">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -169,7 +180,11 @@ if (!$club && $selectedGame !== '') {
 img[src*="/assets/crests/derby-county.png"],img[src*="/assets/crests/swansea-city.png"]{filter:brightness(0) invert(1)}
 .other-game{display:block;width:min(360px,100%);margin:12px auto 0;padding:11px 14px;border:1px solid #273650;border-radius:12px;color:#f7f8fc;text-decoration:none;font-size:.86rem;text-align:center;background:#111c31}.other-game:hover,.other-game:focus-visible{border-color:#ffcc33}.other-game[hidden]{display:none!important}</style><link rel="stylesheet" href="/assets/site-header.css?v=2">
 <style>.club{position:relative}.md-badge{position:absolute;top:5px;right:6px;font-size:.8rem;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}.md-legend{display:inline-block;color:var(--muted);font-size:.82rem}.count.matchday{color:#2ecc8f}</style>
-<?php if ($club): ?><link rel="stylesheet" href="/assets/leagues.css?v=3"><style>.share-actions.three{grid-template-columns:repeat(3,minmax(0,1fr))}</style><?php endif ?>
+<?php if ($club): ?><link rel="stylesheet" href="/assets/leagues.css?v=3"><style>.share-action.wide{grid-column:1/-1;font-size:1.05rem;min-height:56px}.result>#shareStatus{margin:8px auto 14px}
+.challenge-bar{margin-top:8px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 16%,#0b1628);border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);font-size:.9rem;font-weight:700;line-height:1.3}
+#next{scroll-margin-bottom:64px}
+.result>.challenge-verdict{color:var(--ink);font-size:1.05rem;font-weight:800;margin:0 auto 12px}
+@media(max-width:600px){body.challenged .quiz-head{height:auto}body.challenged.quiz-page .card{height:auto;min-height:calc(100dvh - 256px);margin-bottom:56px;overflow:visible}}</style><?php endif ?>
 </head>
 <body class="<?= $club ? 'quiz-page' : ($selectedGame ? 'home-page club-select-page' : 'home-page game-home-page') ?>">
 <main class="wrap">
@@ -201,6 +216,7 @@ setInterval(checkDay,30000);
 <section class="empty"><h1>Club not found</h1><p>Choose one of the available clubs.</p><a class="again" href="/daily-football-quiz">Choose a club</a></section>
 <?php elseif (!$club && $selectedGame === ''): ?>
 <section class="game-home-intro" aria-labelledby="homeTitle"><p class="live-pill"><span class="live-dot" aria-hidden="true"></span><span class="live-long">Today’s games are live</span><span class="live-short">Live now</span><span class="next-round" id="nextRound" hidden></span></p><h1 id="homeTitle">Your club. Your daily challenge.</h1><p class="intro-sub"><?php $leagueCounts = array_count_values(array_column($clubs, 'league')); ?>Two free football games for <?= (int)($leagueCounts['premier-league'] ?? 0) ?> Premier League and <?= (int)($leagueCounts['championship'] ?? 0) ?> Championship clubs.</p></section>
+<nav class="quick-play" aria-label="Quick play"><a class="quick-club" id="myClub" hidden><img alt="" width="32" height="32"><span></span><b aria-hidden="true">→</b></a><?php foreach (cdf_mixes() as $m): ?><a href="<?= h(cdf_quiz_path($m['slug'])) ?>"><span><?= h($m['name']) ?> quiz</span><b aria-hidden="true">→</b></a><?php endforeach ?></nav>
 <section class="game-tiles" aria-label="Choose your daily football game">
 <a class="game-tile tile-daily" href="/daily-football-quiz" aria-labelledby="dailyTileTitle"><div class="tile-art"><img src="/assets/games/daily-five-887.webp" srcset="/assets/games/daily-five-560.webp 560w,/assets/games/daily-five-887.webp 887w" sizes="(max-width:600px) calc(100vw - 28px),540px" width="887" height="887" alt="Daily Five quiz: a clipboard of five ticked answers beside a football under stadium floodlights" fetchpriority="high"><span class="tile-badge">5 questions</span></div><div class="tile-copy"><h2 id="dailyTileTitle">Daily Five</h2><p>Five questions on your club. Can you score a perfect 5/5?</p><span class="tile-action">Play<span class="action-game">Daily Five</span><span aria-hidden="true">→</span></span></div></a>
 <a class="game-tile tile-wordle" href="/player-wordle-game" aria-labelledby="wordleTileTitle"><div class="tile-art"><img src="/assets/games/player-wordle-887.webp" srcset="/assets/games/player-wordle-560.webp 560w,/assets/games/player-wordle-887.webp 887w" sizes="(max-width:600px) calc(100vw - 28px),540px" width="887" height="887" alt="Player Wordle: a mystery shirt with a question mark above green, amber and grey clue tiles" fetchpriority="high"><span class="tile-badge">5 guesses</span></div><div class="tile-copy"><h2 id="wordleTileTitle">Player Wordle</h2><p>One mystery player. Crack the coloured clues to work out who.</p><span class="tile-action">Play<span class="action-game">Player Wordle</span><span aria-hidden="true">→</span></span></div></a>
@@ -212,6 +228,11 @@ function tick(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{time
  const left=1440-(Number(p.hour)*60+Number(p.minute)),h=Math.floor(left/60),m=left%60;
  el.textContent=' · next round in '+(h?h+'h ':'')+m+'m';el.hidden=false}
 tick();setInterval(tick,30000)})();
+// Returning players: straight back to their club, with today's score once played.
+(()=>{let slug='';try{slug=localStorage.getItem('cdf:my-club')||''}catch(e){}
+const clubs=<?= json_encode(array_combine(array_column($clubs,'slug'),array_map(fn($c)=>[$c['name'],$c['logo_path']],$clubs)), JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>,c=clubs[slug],el=document.getElementById('myClub');if(!c)return;
+const show=()=>{const r=clubResult(slug,c[0]);el.querySelector('span').textContent=r?c[0]+': '+r.score+'/5 today':'Play today’s '+c[0]+' quiz'};
+el.href='/daily-five/'+slug;el.querySelector('img').src=c[1];show();el.hidden=false;window.addEventListener('pageshow',show)})();
 </script>
 <?php elseif (!$club): ?>
 <nav class="hub-back" aria-label="Back to games"><a href="/">← Games</a></nav>
@@ -220,6 +241,7 @@ tick();setInterval(tick,30000)})();
 <?php foreach(['premier-league'=>'Premier League','championship'=>'Championship'] as $key=>$label): ?><button type="button" data-league="<?=h($key)?>" aria-pressed="<?=$key==='premier-league'?'true':'false'?>"><?=h($label)?></button><?php endforeach ?>
 </nav>
 <h2 class="visually-hidden" id="leagueTitle">All clubs</h2>
+<?php if ($selectedGame === 'daily'): foreach (cdf_mixes() as $m): ?><a class="mix-pick" data-league="<?=h($m['league'])?>" href="<?=h(cdf_quiz_path($m['slug']))?>"><span><strong><?=h($m['name'])?> quiz</strong> Five clubs, one quiz. Play it with any mate.</span><b aria-hidden="true">→</b></a><?php endforeach; endif ?>
 <section class="club-grid" aria-label="Choose your club"><?php foreach($clubs as $c):
 $ready = $selectedGame === 'daily' || isset($wordleReady[wordleSlug($c['slug'])]);
 $gameUrl = $selectedGame === 'daily' ? '/daily-five/'.$c['slug'] : '/player-wordle/'.wordleSlug($c['slug']);
@@ -266,7 +288,7 @@ function chooseLeague(key){
  const tab=document.querySelector('.league-tabs button[data-league="'+key+'"]');
  if(!tab){key='premier-league'}
  document.querySelectorAll('.league-tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.league===key)));
- document.querySelectorAll('.club[data-league]').forEach(c=>c.hidden=c.dataset.league!==key);
+ document.querySelectorAll('.club[data-league],.mix-pick').forEach(c=>c.hidden=c.dataset.league!==key);
  document.getElementById('leagueTitle').textContent=document.querySelector('.league-tabs button[data-league="'+key+'"]').textContent;
  try{localStorage.setItem('cdf:league',key)}catch(e){}
 }
@@ -280,20 +302,22 @@ document.querySelectorAll('.club[data-slug]').forEach(el=>el.addEventListener('c
 <?php elseif (count($questions) !== 5): ?>
 <section class="quiz-head"><div class="eyebrow">DAILY FIVE · <a href="/clubs/<?= h($club['slug']) ?>"><?= h($club['name']) ?></a></div><h1><?= h($club['name']) ?> Daily Five Quiz</h1></section><div class="empty"><h2>The next round is being prepared.</h2><p>Come back shortly for five fresh questions.</p><a class="again" href="/daily-football-quiz">Back to club selection</a></div>
 <?php else: ?>
-<section class="quiz-head" id="quizHead"><div class="eyebrow">DAILY FIVE · <a href="/clubs/<?= h($club['slug']) ?>"><?= h($club['name']) ?></a></div><h1><?= h($club['name']) ?> Daily Five Quiz</h1><div class="streak-mini" id="streakMini" hidden></div><div class="progress" id="progress" aria-label="Quiz progress"></div></section>
+<section class="quiz-head" id="quizHead"><div class="eyebrow">DAILY FIVE · <?php if ($mix): ?>FIVE CLUBS, ONE QUIZ<?php else: ?><a href="/clubs/<?= h($club['slug']) ?>"><?= h($club['name']) ?></a><?php endif ?></div><h1><?= h($club['name']) ?> <?= $mix ? 'Quiz' : 'Daily Five Quiz' ?></h1><div class="challenge-bar" id="challengeBar" hidden></div><div class="streak-mini" id="streakMini" hidden></div><div class="progress" id="progress" aria-label="Quiz progress"></div></section>
 <section class="card" id="quiz" aria-live="polite"><div class="count" id="count"></div><h2 class="question" id="question"></h2><div class="answers" id="answers"></div><div class="feedback" id="feedback"></div><details id="reportQuestion" class="question-report"><summary>Report this question</summary><div class="report-reasons"><button type="button" data-reason="incorrect">Incorrect answer</button><button type="button" data-reason="outdated">Outdated statistic</button><button type="button" data-reason="repeated">Repeated question</button></div><small id="reportStatus" role="status"></small></details><button class="next" id="next">Next question</button></section>
-<section class="result" id="result" hidden><div class="eyebrow">Full time</div><div class="score" id="score"></div><h2 id="resultClub"><?= h($club['name']) ?> Daily Five</h2><div class="tiles" id="tiles"></div><div class="streaks"><div class="streak-box"><span class="streak-number" id="completionStreak">0</span><span class="streak-label">🔥 completion streak</span></div><div class="streak-box"><span class="streak-number" id="perfectStreak">0</span><span class="streak-label">⭐ perfect 5/5 streak</span></div></div><p>You’ve played this club today. Try another club, or return after midnight UK time.</p><img class="share-card-preview" id="cardPreview" alt="Your result card" hidden><div class="share-actions three" aria-label="Share your result"><button class="share-action primary" id="shareNative">Share</button><button class="share-action" id="shareCopy">Copy text</button><button class="share-action" id="shareSave">Save image</button></div><p id="shareStatus" role="status"></p><textarea id="shareFallback" class="share-fallback" aria-label="Result to copy" readonly hidden></textarea><section class="lg-card lg-result-panel" id="fanPanel" hidden aria-live="polite"></section><div class="lg-result-panel" id="remPanel" hidden></div><?php if(isset($wordleReady[wordleSlug($club['slug'])])):?><a class="other-game" id="otherGame" href="/player-wordle/<?=h(wordleSlug($club['slug']))?>">Try today’s Player Wordle →</a><?php endif?><a class="other-game" href="/clubs/<?=h($club['slug'])?>"><?=h($club['name'])?> quiz questions &amp; answers →</a><a class="again" href="/daily-football-quiz">Back to club selection</a></section>
-<script src="/assets/share-card.js?v=1"></script><script src="/assets/leagues.js?v=4"></script>
+<section class="result" id="result" hidden><div class="eyebrow">Full time</div><div class="score" id="score"></div><h2 id="resultClub"><?= h($club['name']) ?> Daily Five</h2><div class="tiles" id="tiles"></div><p class="challenge-verdict" id="challengeVerdict" hidden></p><div class="share-actions" aria-label="Share your result"><button class="share-action primary wide" id="shareNative">Challenge your mates</button><button class="share-action" id="shareCopy">Copy link</button><button class="share-action" id="shareSave">Save picture</button></div><p id="shareStatus" role="status">They get the same five questions and your score to beat.</p><textarea id="shareFallback" class="share-fallback" aria-label="Result to copy" readonly hidden></textarea><nav class="play-on" aria-label="Play another quiz"><?php if ($mix): ?><a class="other-game" href="/daily-football-quiz">Now try your own club →</a><?php else: ?><a class="other-game" href="<?=h(cdf_quiz_path($club['league']))?>">Now try the <?=h(cdf_mixes()[$club['league']]['name'])?> quiz →</a><?php endif ?><?php if(isset($wordleReady[wordleSlug($club['slug'])])):?><a class="other-game" id="otherGame" href="/player-wordle/<?=h(wordleSlug($club['slug']))?>">Try today’s Player Wordle →</a><?php endif?></nav><div class="streaks"><div class="streak-box"><span class="streak-number" id="completionStreak">0</span><span class="streak-label">🔥 completion streak</span></div><div class="streak-box"><span class="streak-number" id="perfectStreak">0</span><span class="streak-label">⭐ perfect 5/5 streak</span></div></div><section class="lg-card lg-result-panel" id="fanPanel" hidden aria-live="polite"></section><div class="lg-result-panel" id="remPanel" hidden></div><img class="share-card-preview" id="cardPreview" alt="Your result card" hidden><?php if (!$mix): ?><a class="other-game" href="/clubs/<?=h($club['slug'])?>"><?=h($club['name'])?> quiz questions &amp; answers →</a><?php endif ?><a class="again" href="/daily-football-quiz">Choose another club</a></section>
+<script src="/assets/share-card.js?v=2"></script><script src="/assets/leagues.js?v=5"></script>
 <script>
 const questions=<?= json_encode(array_map(fn($q)=>['id'=>(int)$q['id'],'q'=>$q['question_text'],'o'=>json_decode($q['options_json'],true),'a'=>(int)$q['correct_index'],'e'=>$q['explanation'],'u'=>$q['source_url'],'s'=>$q['source_label'],'m'=>str_starts_with((string)$q['semantic_key'],'matchday|')],$questions), JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>;
 window.CDF_CLUBS=<?= json_encode(array_map(fn($c)=>['slug'=>$c['slug'],'name'=>$c['name'],'league'=>$c['league']],$clubs), JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>;
 window.CDF_VAPID=<?= json_encode((json_decode((string)@file_get_contents('/etc/clubdailyfive/push-vapid.json'), true) ?: [])['vapid_public'] ?? '') ?>;
 const clubAccent=<?= json_encode($club['accent']) ?>, clubCrest=<?= json_encode($club['logo_path']) ?>;
+const isMix=<?= json_encode($mix) ?>, quizPath=<?= json_encode(cdf_quiz_path($club['slug']), JSON_UNESCAPED_SLASHES) ?>, quizName=<?= json_encode($club['name'] . ($mix ? ' Quiz' : ' Daily Five')) ?>;
 const club=<?= json_encode($club['name']) ?>, clubSlug=<?= json_encode($club['slug']) ?>, quizDate=<?= json_encode($quizDate) ?>, roundId=questions.map(x=>x.id).join('-');
 cdfEvent(clubSlug,'daily','selected');
 const sourceQuizDate=<?= json_encode($sourceQuizDate) ?>;
 function track(event,questionId=null){
  if(['started','completed'].includes(event))cdfEvent(clubSlug,'daily',event);
+ if(event==='started'&&!isMix)try{localStorage.setItem('cdf:my-club',clubSlug)}catch(e){}
  const send=()=>fetch('/track.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({club:clubSlug,event,question_id:questionId,quiz_date:sourceQuizDate,play_date:playDate,analytics_version:2}),keepalive:true}).catch(()=>{});
  if(event==='shown'){send();return}
  const key=`dailyfive:counted:${clubSlug}:${playDate}:${event}`;
@@ -308,8 +332,24 @@ function yesterday(date){const d=new Date(`${date}T12:00:00Z`);d.setUTCDate(d.ge
 function readStreaks(){try{return JSON.parse(localStorage.getItem(streakKey))||{completion:0,perfect:0}}catch(e){return{completion:0,perfect:0}}}
 function showReturningStreak(){const s=readStreaks();if(s.completion||s.perfect){$('streakMini').innerHTML=`🔥 <b>${s.completion||0}</b> completed &nbsp; ⭐ <b>${s.perfect||0}</b> perfect`;$('streakMini').hidden=false}}
 function updateStreaks(){let s=readStreaks();if(s.lastCompleted!==quizDate){const prev=yesterday(quizDate);s.completion=s.lastCompleted===prev?(s.completion||0)+1:1;s.lastCompleted=quizDate;if(score===5){s.perfect=s.lastPerfect===prev?(s.perfect||0)+1:1;s.lastPerfect=quizDate}else{s.perfect=0;s.lastPerfect=null}localStorage.setItem(streakKey,JSON.stringify(s))}return s}
+// A challenge link carries a mate's score (c) and the day they played (d).
+const challengeKey='cdf:challenge:'+clubSlug;let challenge=null;
+function readChallenge(){
+ const p=new URLSearchParams(location.search),c=p.get('c'),d=p.get('d');
+ if(/^[0-5]$/.test(c||'')&&/^\d{4}-\d\d-\d\d$/.test(d||'')){
+  if(!clubResult(clubSlug,club)){challenge={score:Number(c),date:d};try{localStorage.setItem(challengeKey,JSON.stringify(challenge))}catch(e){}cdfEvent(clubSlug,'daily','challenged')}
+  history.replaceState(null,'',location.pathname);
+ }
+ challenge=challenge||stored(challengeKey);
+ if(challenge&&challenge.date!==playDate&&!/^[0-5]$/.test(c||''))challenge=null;
+ if(!challenge)return;
+ $('challengeBar').textContent=challenge.date===playDate?`Your mate got ${challenge.score}/5. Beat that!`:`Your mate got ${challenge.score}/5 on an earlier day.`;
+ $('challengeBar').hidden=false;document.body.classList.add('challenged');
+}
+function showVerdict(){const c=stored(challengeKey),v=$('challengeVerdict');if(!c||c.date!==playDate)return;
+ v.textContent=score>c.score?`You win! ${score}–${c.score} against your mate.`:score===c.score?`A draw: you both got ${score}/5.`:`Your mate wins, ${c.score}–${score}.`;v.hidden=false}
 function readDailyResult(){return clubResult(clubSlug,club)}
-function showResult(r){const other=$('otherGame');if(other){try{const pw=JSON.parse(localStorage.getItem('pw:'+({ 'coventry-city':'coventry','hull-city':'hull','ipswich-town':'ipswich','leeds-united':'leeds','manchester-city':'man-city','manchester-united':'man-utd','newcastle-united':'newcastle','tottenham-hotspur':'tottenham'}[clubSlug]||clubSlug))||'{}'),round=JSON.parse(localStorage.getItem('pwgame:'+playDate+':'+({ 'coventry-city':'coventry','hull-city':'hull','ipswich-town':'ipswich','leeds-united':'leeds','manchester-city':'man-city','manchester-united':'man-utd','newcastle-united':'newcastle','tottenham-hotspur':'tottenham'}[clubSlug]||clubSlug))||'{}');other.hidden=(pw.date===playDate&&pw.done===true)||round.done===true}catch(e){}}resultData=r;score=Number(r.score)||0;marks=Array.isArray(r.marks)?r.marks:[];$('quiz').hidden=true;$('quizHead').hidden=true;$('result').hidden=false;$('score').textContent=`${score}/5`;$('resultClub').textContent=`${r.club||club} Daily Five`;$('tiles').textContent=marks.map(x=>x?'🟩':'⬛').join('');$('completionStreak').textContent=r.completion||0;$('perfectStreak').textContent=r.perfect||0;afterResult(r)}
+function showResult(r){const other=$('otherGame');if(other){try{const pw=JSON.parse(localStorage.getItem('pw:'+({ 'coventry-city':'coventry','hull-city':'hull','ipswich-town':'ipswich','leeds-united':'leeds','manchester-city':'man-city','manchester-united':'man-utd','newcastle-united':'newcastle','tottenham-hotspur':'tottenham'}[clubSlug]||clubSlug))||'{}'),round=JSON.parse(localStorage.getItem('pwgame:'+playDate+':'+({ 'coventry-city':'coventry','hull-city':'hull','ipswich-town':'ipswich','leeds-united':'leeds','manchester-city':'man-city','manchester-united':'man-utd','newcastle-united':'newcastle','tottenham-hotspur':'tottenham'}[clubSlug]||clubSlug))||'{}');other.hidden=(pw.date===playDate&&pw.done===true)||round.done===true}catch(e){}}resultData=r;score=Number(r.score)||0;marks=Array.isArray(r.marks)?r.marks:[];$('quiz').hidden=true;$('quizHead').hidden=true;$('result').hidden=false;$('score').textContent=`${score}/5`;$('resultClub').textContent=quizName;showVerdict();$('tiles').textContent=marks.map(x=>x?'🟩':'⬛').join('');$('completionStreak').textContent=r.completion||0;$('perfectStreak').textContent=r.perfect||0;afterResult(r)}
 $('progress').innerHTML=questions.map((_,i)=>`<span class="pip" id="p${i}"></span>`).join('');
 function render(){const x=questions[at];$('reportQuestion').open=false;$('reportStatus').textContent='';document.querySelectorAll('[data-reason]').forEach(b=>b.disabled=false);track('shown',x.id);$('count').textContent=x.m?`⚽ Matchday · Question ${at+1} of 5`:`Question ${at+1} of 5`;$('count').classList.toggle('matchday',!!x.m);$('question').textContent=x.q;$('answers').innerHTML='';$('feedback').className='feedback';$('feedback').innerHTML='';$('next').className='next';x.o.forEach((label,i)=>{const b=document.createElement('button');b.className='answer';b.textContent=label;b.onclick=()=>choose(i);$('answers').appendChild(b)});}
 function choose(i){if(!checkDay())return;if(at===0&&marks.length===0)track('started');const done=readDailyResult();if(done){showResult(done);return}if(marks.length>at)return;const x=questions[at],buttons=[...document.querySelectorAll('.answer')];buttons.forEach((b,n)=>{b.disabled=true;if(n===x.a)b.classList.add('correct');if(n===i&&i!==x.a)b.classList.add('wrong')});const ok=i===x.a;if(ok)score++;marks.push(ok);choices.push(i);localStorage.setItem(progressKey,JSON.stringify({roundId,marks,score,choices}));$('feedback').innerHTML=`<strong>${ok?'Correct.':'Not quite.'}</strong> ${x.e} <a href="${x.u}" target="_blank" rel="noopener">${x.s} ↗</a>${ok?'<span class="correct-confirm" aria-label="Correct answer">✓</span>':''}`;$('feedback').classList.add('show');$('next').textContent=at===4?'See result':'Next question';$('next').classList.add('show');document.getElementById(`p${at}`).classList.add('done');}
@@ -318,23 +358,22 @@ document.querySelectorAll('[data-reason]').forEach(b=>b.onclick=async()=>{
  try{const r=await fetch('/engagement.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({club:clubSlug,event:'report',question_id:questions[at].id,quiz_date:sourceQuizDate,reason:b.dataset.reason})});if(!r.ok)throw Error();$('reportStatus').textContent='Thanks — your report has been saved for review.'}
  catch(e){$('reportStatus').textContent='Could not send. Please try again.';buttons.forEach(x=>x.disabled=false)}
 });
-$('next').onclick=()=>{if(!checkDay()||marks.length!==at+1)return;if(++at<questions.length)render();else finish()};
+$('next').onclick=()=>{if(!checkDay()||marks.length!==at+1)return;if(++at<questions.length)render();else finish();if(challenge)scrollTo(0,0)};
+// With the challenge banner showing, a small phone may need to scroll to reach the button.
+$('answers').addEventListener('click',()=>{if(challenge)setTimeout(()=>$('next').scrollIntoView({block:'nearest'}),60)});
 function finish(){const saved=readDailyResult();if(saved){showResult(saved);return}track('completed');localStorage.setItem(`dailyfive:${club}:${quizDate}`,JSON.stringify({score,marks}));const s=updateStreaks();const r={club,clubSlug,roundId,score,marks,completion:s.completion||0,perfect:s.perfect||0};if(choices.length===5)r.choices=choices;localStorage.setItem(dailyKey,JSON.stringify(r));localStorage.removeItem(progressKey);showResult(r)}
 function currentShare(){
  const r=resultData||{club,clubSlug,score,marks,completion:0,perfect:0};
- const url=`https://clubdailyfive.com/daily-five/${encodeURIComponent(r.clubSlug||clubSlug)}`;
- const message=`ClubDailyFive.com — ${r.club||club}
-${quizDate}  ${r.score}/5
-${r.marks.map(x=>x?'🟩':'⬛').join('')}
-🔥 ${r.completion||0} day streak  ⭐ ${r.perfect||0} perfect
-
-Can you beat me?
+ const url=`https://clubdailyfive.com${quizPath}?c=${r.score}&d=${quizDate}`;
+ const message=`${quizName}: ${r.score}/5 ${r.marks.map(x=>x?'🟩':'⬛').join('')}${r.completion>1?` 🔥${r.completion}`:''}
+Same five questions. Can you beat me?
 ${url}`;
  return {url,message};
 }
 
 function cardLine(){
  const x=shareExtra;if(!x)return '';
+ if(isMix)return x.beat>0&&x.played>=5?`Beat ${x.beat}% of today’s players`:'';
  if(x.rank&&x.rank.of>1)return `${x.rank.joint?'Joint ':''}${x.rank.label.replace(/^joint /,'')} of ${x.rank.of} ${club} fans today`;
  if(x.beat>0&&x.played>=5)return `Beat ${x.beat}% of ${club} players today`;
  if(x.clubTable&&x.clubTable.of>=3)return `${club} fans: ${x.clubTable.label} of ${x.clubTable.of} clubs today`;
@@ -343,15 +382,15 @@ function cardLine(){
 async function buildCard(){
  if(!window.CDFShareCard)return null;
  const r=resultData||{score,marks,completion:0,perfect:0};
- try{cardBlob=await CDFShareCard.make({club:r.club||club,clubSlug,accent:clubAccent,crest:clubCrest,date:quizDate,score:r.score,marks:r.marks,completion:r.completion||0,perfect:r.perfect||0,line:cardLine()})}catch(e){cardBlob=null}
+ try{cardBlob=await CDFShareCard.make({club:r.club||club,clubSlug,accent:clubAccent,crest:clubCrest,mix:isMix,date:quizDate,score:r.score,marks:r.marks,completion:r.completion||0,perfect:r.perfect||0,line:cardLine()})}catch(e){cardBlob=null}
  if(cardBlob){const img=$('cardPreview');if(img.dataset.url)URL.revokeObjectURL(img.dataset.url);img.dataset.url=URL.createObjectURL(cardBlob);img.src=img.dataset.url;img.hidden=false}
  return cardBlob;
 }
 function afterResult(r){
  if(panelShown)return;panelShown=true;
  buildCard();
- if(window.CDFLeagues){CDFLeagues.remPlayed(clubSlug,r.completion).finally(()=>CDFLeagues.remCard($('remPanel'),{clubSlug,clubName:club,streak:r.completion||0,played:true}))}
- if(window.CDFLeagues)CDFLeagues.result({club,clubSlug,choices:r.choices,score:Number(r.score)||0,panel:$('fanPanel'),onStats:x=>{shareExtra=x;buildCard()}});
+ if(window.CDFLeagues&&!isMix){CDFLeagues.remPlayed(clubSlug,r.completion).finally(()=>CDFLeagues.remCard($('remPanel'),{clubSlug,clubName:club,streak:r.completion||0,played:true}))}
+ if(window.CDFLeagues)CDFLeagues.result({club,clubSlug,mix:isMix,choices:r.choices,score:Number(r.score)||0,panel:$('fanPanel'),onStats:x=>{shareExtra=x;buildCard()}});
 }
 function cardFile(){return cardBlob?new File([cardBlob],`clubdailyfive-${clubSlug}-${quizDate}.png`,{type:'image/png'}):null}
 async function copyResult(){const message=currentShare().message;
@@ -375,6 +414,7 @@ $('shareSave').onclick=async()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(cardBlob);a.download=cardFile().name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
  cdfEvent(clubSlug,'daily','shared');$('shareStatus').textContent='Image saved. On a phone you can also press and hold the picture above.';
 };
+readChallenge();
 const completed=readDailyResult();
 if(completed)showResult(completed);else{
  const progress=stored(progressKey);
@@ -382,14 +422,22 @@ if(completed)showResult(completed);else{
   marks=progress.marks;score=marks.filter(Boolean).length;at=marks.length;choices=Array.isArray(progress.choices)&&progress.choices.length===marks.length?progress.choices:[];
   if(at>0)localStorage.setItem(`dailyfive:counted:${clubSlug}:${playDate}:started`,'1');
  }
- if(at===5)finish();else{showReturningStreak();render()}
+ if(at===5)finish();else{if(!challenge)showReturningStreak();render();
+  // Question 1 can be answered on the club page; carry that choice in.
+  try{const f=JSON.parse(sessionStorage.getItem('cdf:first:'+clubSlug)||'null');sessionStorage.removeItem('cdf:first:'+clubSlug);if(f&&at===0&&!marks.length&&f.q===questions[0].id&&questions[0].o[f.i]!==undefined)choose(f.i)}catch(e){}}
 }
 window.addEventListener('storage',()=>{const r=readDailyResult();if(r)showResult(r);else{const p=stored(progressKey);if(p&&p.roundId===roundId&&p.marks.length>marks.length)location.reload()}});
 window.addEventListener('pageshow',()=>{const r=readDailyResult();if(r)showResult(r)});
 
 </script>
 <?php endif ?>
-<?php if ($club): ?>
+<?php if ($mix): ?>
+<style>.quiz-guide a{color:var(--accent)}.quiz-guide p,.quiz-guide li{color:var(--muted)}.quiz-guide summary{cursor:pointer;color:var(--accent)}.quiz-guide nav{display:flex;flex-wrap:wrap;gap:6px 14px}.quiz-guide li{margin:0 0 14px}</style><section class="quiz-guide" aria-labelledby="quizGuideTitle" style="max-width:720px;margin:28px auto;padding:18px;line-height:1.65">
+<h2 id="quizGuideTitle">The daily <?=h($club['name'])?> quiz</h2>
+<p>Five questions about five different <?=h($club['name'])?> clubs: managers, top scorers, transfers, trophies and cup runs. Everyone gets the same five, and a new quiz arrives at midnight UK time.</p>
+<?php if (count($previousRound) === 5): ?><h2>Yesterday’s questions and answers</h2><ol><?php foreach ($previousRound as $q): $opts=json_decode($q['options_json'],true); ?><li><?=h($q['question_text'])?><details><summary>Show answer</summary><p><strong><?=h((string)$opts[(int)$q['correct_index']])?>.</strong> <?=h($q['explanation'])?></p></details></li><?php endforeach ?></ol><?php endif ?>
+<h2><?=h($club['name'])?> quizzes by club</h2><nav aria-label="Club quizzes"><?php foreach ($clubs as $c): if ($c['league']!==$club['league']) continue; ?><a href="/clubs/<?=h($c['slug'])?>"><?=h($c['name'])?> quiz</a><?php endforeach ?></nav></section>
+<?php elseif ($club): ?>
 <style>.quiz-guide a{color:var(--accent)}.quiz-guide summary{cursor:pointer}.quiz-guide p{color:var(--muted)}</style><section class="quiz-guide" aria-labelledby="quizGuideTitle" style="max-width:720px;margin:28px auto;padding:18px;line-height:1.65">
 <h2 id="quizGuideTitle">How to play the <?=h($club['name'])?> daily quiz</h2>
 <p>Choose an answer to each of five multiple-choice questions. After each choice, see the correct answer and its explanation. The round covers a mix of club history, players, managers and matches. Score one point for each correct answer and aim for a perfect 5/5.</p>
@@ -410,6 +458,6 @@ document.querySelectorAll('.foot-links a').forEach(a=>{if(['/about','/how-it-wor
 </script>
 </main>
 <?php if (!$club && $selectedGame === '' && $slug === ''): ?>
-<section class="club-quiz-index" aria-labelledby="clubQuizTitle"><h2 id="clubQuizTitle">Football quizzes by club</h2><p>Each club page has today’s Daily Five plus the previous questions, answers and club history.</p><?php foreach (['premier-league'=>'Premier League','championship'=>'Championship'] as $key=>$label): ?><h3><?= h($label) ?> club quizzes</h3><nav aria-label="<?= h($label) ?> club quizzes"><?php foreach ($clubs as $c): if ($c['league'] !== $key) continue; ?><a href="/clubs/<?= h($c['slug']) ?>"><?= h($c['name']) ?> quiz</a><?php endforeach ?></nav><?php endforeach ?></section>
+<section class="club-quiz-index" aria-labelledby="clubQuizTitle"><h2 id="clubQuizTitle">Football quizzes by club</h2><p>Play the <a href="/premier-league-quiz">Premier League quiz</a>, the <a href="/championship-quiz">Championship quiz</a>, or pick a club for today’s Daily Five, the previous answers and club history.</p><?php foreach (['premier-league'=>'Premier League','championship'=>'Championship'] as $key=>$label): ?><h3><?= h($label) ?> club quizzes</h3><nav aria-label="<?= h($label) ?> club quizzes"><?php foreach ($clubs as $c): if ($c['league'] !== $key) continue; ?><a href="/clubs/<?= h($c['slug']) ?>"><?= h($c['name']) ?> quiz</a><?php endforeach ?></nav><?php endforeach ?></section>
 <?php endif ?>
 </body></html>

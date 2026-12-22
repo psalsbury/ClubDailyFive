@@ -206,6 +206,7 @@ async function result(opts){
  }else{
   html+=`<p class="lg-lede">You’re one of the first to play today. Check back later to see how you compare.</p>`;
  }
+ if(opts.mix){panel.innerHTML=html.replace(/Today’s .*? players/,'Today’s players');panel.hidden=false;const extra={played:stats.played,beat:stats.beat};opts.onStats&&opts.onStats(extra);return extra}
  if(m&&m.home_club===opts.clubSlug&&stats.my_rank){
   html+=`<p class="lg-rank">You’re <b>${esc(stats.my_rank.label)}</b> of ${stats.my_rank.of} on the ${esc(fan)} fan table</p>`;
  }else if(m&&m.home_club!==opts.clubSlug){
