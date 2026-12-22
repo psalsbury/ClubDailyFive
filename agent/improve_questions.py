@@ -85,7 +85,7 @@ def rebuild_options(row: dict, club: str):
     answer = str(opts[int(row['correct_index'])])
     seed = 'fair|' + key
     m = SCORE_OPTION.match(answer)
-    if m and re.search(r'\d+-\d+', answer) and all(SCORE_OPTION.match(str(o)) for o in opts):
+    if m and len(m.group(2)) <= 2 and re.search(r'\d+-\d+', answer) and all(SCORE_OPTION.match(str(o)) for o in opts):
         home_name, away_name = m.group(1), m.group(4)
         h, a = int(m.group(2)), int(m.group(3))
         outcome, min_total = None, 0
@@ -186,7 +186,7 @@ def normalise(con: sqlite3.Connection, today: str | None = None, dry_run=False, 
             retire = 'padding variant of the same fact'
         elif any(p.search(r['question_text']) for p in RETIRED_FAMILIES):
             retire = 'retired question family'
-        elif game_id(r['source_url']) in shootouts and re.search(r'\d+-\d+', r['options_json'] + r['explanation']):
+        elif game_id(r['source_url']) in shootouts and not r['semantic_key'].endswith('-by') and re.search(r'\d+-\d+', r['options_json'] + r['explanation']):
             retire = 'score includes a penalty shoot-out'
         elif r['semantic_key'].startswith('v4bank|efl|discipline|') and YELLOW_MATCH.match(r['question_text']):
             # Only matches that stood out: more yellow cards than the club's average for that season.

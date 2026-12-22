@@ -56,11 +56,11 @@ function cdf_mix_choose(PDO $db, string $league, string $date): array {
         ['%Which team knocked%', '%How far did%'],
     ];
     if ($league === 'championship') $slots = [ // that question bank has different kinds of question
-        ['%was appointed%manager in%'],
-        ['%Which of these players%', '%scored a hat-trick%'],
-        ['%At which round were%knocked out%'],
-        ['%how many times had%', '%In which season did% win %', '%In which year did% win %', '%manager when they won%', '%beat in the%final%'],
-        ['%Which of these managers%', '%Which ground is home%'],
+        ['%manager at the start of the%', '%was appointed%manager in%'],
+        ['%top league goalscorer in the%', '%hat-trick for%'],
+        ['Which club did%'],
+        ['%how many times had%', '%In which season did% win %', '%In which year did% win %', '%manager when they won%', '%beat in the%final%', 'In which of these seasons%'],
+        ['%players also played for%', '%Which team knocked%', '%biggest league win%'],
     ];
     $day = new DateTimeImmutable($date);
     $s = $db->prepare("SELECT q.id,q.club_id,q.semantic_key,q.question_text FROM questions q JOIN clubs c ON c.id=q.club_id

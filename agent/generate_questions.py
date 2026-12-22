@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from display_dates import display_date
 from improve_questions import normalise
 from question_quality import clean_text, lint_question, numeric_options, score_options, numeric_rank_report
-from question_variety import select_varied, validate_round, banned_question
+from question_variety import select_varied, validate_round, banned_question, is_dull
 from question_era import recent_enough, one_old_at_most
 import matchday
 DB=os.getenv('QUIZ_DB','/var/lib/clubdailyfive/clubquiz.sqlite'); BACKUPS='/var/backups/clubdailyfive-question-db'; UK=ZoneInfo('Europe/London')
@@ -71,7 +71,8 @@ def ranked(rows,target):
     family=semantic_family(row)
     used,last=history.get(family,(0,''))
     history[family]=(used+int(row['use_count'] or 0),max(last,row['last_used_date'] or ''))
-  return sorted(rows,key=lambda r:(history[semantic_family(r)][0],history[semantic_family(r)][1],hashlib.sha256(f'{target}|{r["id"]}'.encode()).hexdigest()))
+  # A dull statistic waits until the livelier questions have each been used twice.
+  return sorted(rows,key=lambda r:(history[semantic_family(r)][0]+2*is_dull(r),history[semantic_family(r)][1],hashlib.sha256(f'{target}|{r["id"]}'.encode()).hexdigest()))
 def eligible_history_bank(con,club_id,target,days=None):
   cutoff=repeat_cutoff(target,NO_REPEAT_DAYS if days is None else days)
   recent=con.execute("select q.* from daily_questions d join questions q on q.id=d.question_id where d.club_id=? and d.quiz_date>=? and d.quiz_date<?",(club_id,cutoff,target)).fetchall()
@@ -104,7 +105,7 @@ def generic_bank(con,club_id,target):
   yesterday=con.execute("select q.semantic_key from daily_questions d join questions q on q.id=d.question_id where d.club_id=? and d.quiz_date=? and q.semantic_key like 'generic|%' limit 1",(club_id,(dt.date.fromisoformat(target)-dt.timedelta(days=1)).isoformat())).fetchone()
   # Fact categories are explicit in the key; alternate origins, identity and grounds.
   previous=yesterday[0].split('|')[2] if yesterday else ''
-  return sorted(eligible,key=lambda q:(published.get(q['id'],'')>=cutoff,q['semantic_key'].split('|')[2]==previous,max(published.get(q['id'],''),q['last_used_date'] or ''),hashlib.sha256(f'{target}|{q["id"]}'.encode()).hexdigest()))
+  return sorted(eligible,key=lambda q:(published.get(q['id'],'')>=cutoff,q['semantic_key'].split('|')[2]=='player-birth',q['semantic_key'].split('|')[2]==previous,max(published.get(q['id'],''),q['last_used_date'] or ''),hashlib.sha256(f'{target}|{q["id"]}'.encode()).hexdigest()))
 
 def numopts(v,seed,lo=0,hi=None):
   return numeric_options(v,seed,lo,hi)

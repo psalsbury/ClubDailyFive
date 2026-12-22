@@ -7,6 +7,14 @@ def banned_question(row):
     return bool(re.search(r"which (?:team|side).*?(?:scored first|first to score|opening goal|first goal)", text))
 
 
+# Machine-made statistics that few supporters could know: used only once the better questions have had their turn.
+DULL = re.compile(r'^v4bank\|efl\|(?:match_score|discipline|player_appearances|player_biography|season_record|runs)\|')
+
+
+def is_dull(row):
+    return bool(DULL.match(dict(row).get('semantic_key') or ''))
+
+
 def match_keys(row):
     """A club/date key joins matches across datasets and hashed bank variants.
 
@@ -20,7 +28,7 @@ def match_keys(row):
     if row.get('semantic_key', '').startswith('matchday|'):
         return {str(row['fact_date'])}
     topics = question_topics(row)
-    if row.get('semantic_key','').startswith('v4bank|efl|') and not topics & {'match_score','discipline','cups'}:
+    if row.get('semantic_key','').startswith('v4bank|efl|') and not topics & {'match_score','discipline','cups','big_results'}:
         return set()
     linked = bool(topics & {'high_scoring', 'match_score', 'first_goal', 'attendance', 'cups'})
     linked |= 'hat-trick' in text or 'sent off' in text
@@ -53,7 +61,7 @@ def question_topics(row):
     key=dict(row).get('semantic_key','')
     if key.startswith('v4bank|efl|'):
         family=key.split('|')[2]
-        if family not in {'match_score','discipline','season_record','runs','player_scoring','cups','player_biography','player_appearances'}:raise ValueError('Unknown sourced EFL question family')
+        if family not in {'match_score','discipline','season_record','runs','player_scoring','cups','player_biography','player_appearances','league_finish','managers','transfers','careers','big_results'}:raise ValueError('Unknown sourced EFL question family')
         return {family}
     text=row["question_text"].lower()
     topics=set()
