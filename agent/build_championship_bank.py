@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Livelier questions for Championship clubs: top scorers, transfers, managers, cup exits, league finishes,
+"""Livelier questions for Championship clubs and recently promoted Premier League clubs (EXTRA): top scorers, transfers, managers, cup exits, league finishes,
 promotions, big results, awards and players who played for two clubs.
 
 Each season fact must agree in two places: the club's Wikipedia season article and a structured dataset
@@ -42,7 +42,7 @@ TM_SHORT = {'Man Utd': 'Manchester United', 'Man City': 'Manchester City', 'Nott
 
 def team(name):
     name = feed_team(TM_SHORT.get(name.strip(), name.strip()))
-    return re.sub(r' (?:A?FC)$', '', name) if len(name.split()) > 1 and len(name) > 7 else name
+    return re.sub(r' (?:A?FC)$', '', name) if len(name.split()) > 1 else name
 
 
 AWKWARD = {'DL Pro', 'DL Yifang', 'BJ Guoan', 'SH SIPG', 'CyD Leonesa', 'RM Castilla', 'Betis Deportivo', 'Paris', 'New York City', 'San Roque Cadiz', 'Zenit S-Pb', 'Odd', 'Atlas', 'Leones', 'Pereira', 'Libertad', 'Fehérvár', 'Racing Club'}
@@ -214,6 +214,14 @@ FAMOUS = {**{i['team']: i['name'] for i in identities().values()}, **{t: team(t)
     'Oxford United', 'AFC Bournemouth', 'Brighton & Hove Albion')}}
 
 
+# Premier League clubs that came up recently and have small banks of their own.
+EXTRA = [dict(zip(('alias', 'name', 'slug', 'team', 'wiki'), r)) for r in (
+    ('Coventry', 'Coventry City', 'coventry-city', 'Coventry City', 'Coventry City F.C.'),
+    ('Hull', 'Hull City', 'hull-city', 'Hull City', 'Hull City A.F.C.'),
+    ('Ipswich', 'Ipswich Town', 'ipswich-town', 'Ipswich Town', 'Ipswich Town F.C.'),
+    ('Sunderland', 'Sunderland', 'sunderland', 'Sunderland AFC', 'Sunderland A.F.C.'))]
+
+
 class Bank:
     def __init__(self, member, cid): self.m, self.cid, self.rows = member, cid, []
 
@@ -240,10 +248,10 @@ def shuffled(items, seed):
 
 
 def build(year, only=None):
-    members = [m for m in identities().values()]
+    members = [*identities().values(), *EXTRA]
     con = sqlite3.connect(f"file:{os.getenv('QUIZ_DB', str(BASE / 'clubquiz.sqlite'))}?mode=ro", uri=True)
-    ids = dict(con.execute("select slug,id from clubs where active=1 and league='championship'")); con.close()
-    members = [m for m in members if m['slug'] in ids and only in (None, m['slug'])]
+    ids = dict(con.execute("select slug,id from clubs where active=1")); con.close()
+    members = [m for m in members if m['slug'] in ids and (not only or m['slug'] in only.split(','))]
     seasons = range(FIRST, year)
     title = lambda m, y: f"{y}–{str(y + 1)[-2:]} {m['wiki']} season"
     pages = wiki_pages([title(m, y) for m in members for y in seasons])
@@ -421,16 +429,26 @@ def build(year, only=None):
             if not side or g[f'{side}_club_name'] not in (m['team'], name): continue
             r = scorers[0]; opp = team(g[f"{'away' if side == 'home' else 'home'}_club_name"]); who = person(r['player_name']); comp = {'GB1': 'Premier League', 'FAC': 'FA Cup', 'CGB': 'League Cup'}[g['competition_id']]
             mates = [name_of(p) for p, n in scoring.get((m['team'], y, DIV_ID[where[y][0]]), collections.Counter()).most_common(9) if p != r['player_id'] and name_of(p)] if y in where else []
-            b.add('player_scoring', f'hat-trick-{gid}', f'Who scored a {comp} hat-trick for {name} against {opp} in the {season(y)} season?', who, mates,
+            b.add('player_scoring', f'hat-trick-{gid}', f'Who scored {"an" if comp == "FA Cup" else "a"} {comp} hat-trick for {name} against {opp} in the {season(y)} season?', who, mates,
                   f"{who} scored {r['goals']} goals for {name} against {opp} in the {comp} on {int(g['date'][8:])} {dt.date.fromisoformat(g['date']):%B %Y}.", g['url'], 'Transfermarkt match records', g['date'])
     return banks
+
+
+def already_asked(con, r):
+    """The older banks may hold the same fact in other words: same club, topic, season and answer."""
+    from question_variety import question_topics
+    when = re.search(r'\d{4}-\d\d', r['question_text']); topics = question_topics(r); answer = json.loads(r['options_json'])[r['correct_index']]
+    if not when or not topics & {'player_scoring', 'managers', 'cups', 'transfers'}: return False
+    for t, o, i, k, f in con.execute("select question_text,options_json,correct_index,semantic_key,fact_date from questions where club_id=? and status='reviewed' and question_text like ? and semantic_key not like 'v4bank|efl|%'", (r['club_id'], f'%{when[0]}%')):
+        if json.loads(o)[i] == answer and topics & question_topics({'question_text': t, 'semantic_key': k, 'fact_date': f}): return True
+    return False
 
 
 def install(rows):
     con = sqlite3.connect(os.getenv('QUIZ_DB', str(BASE / 'clubquiz.sqlite')), timeout=60); con.execute('pragma foreign_keys=on'); before = con.total_changes
     with con:
         for r in rows:
-            if con.execute('select 1 from questions where semantic_key=? or (club_id=? and question_text=?)', (r['semantic_key'], r['club_id'], r['question_text'])).fetchone(): continue
+            if con.execute('select 1 from questions where semantic_key=? or (club_id=? and question_text=?)', (r['semantic_key'], r['club_id'], r['question_text'])).fetchone() or already_asked(con, r): continue
             con.execute("""insert into questions(club_id,question_text,options_json,correct_index,explanation,source_url,source_label,content_hash,semantic_key,status,question_kind,fact_date,use_count)
                 values(:club_id,:question_text,:options_json,:correct_index,:explanation,:source_url,:source_label,:content_hash,:semantic_key,'reviewed','history',:fact_date,0)""", r)
     print('ADDED', con.total_changes - before, 'INTEGRITY', con.execute('pragma integrity_check').fetchone()[0]); con.close()
