@@ -24,5 +24,5 @@
  box?.addEventListener('input',()=>{if(box.value.trim())pwDiagnostic('typing');});
  try{const s=JSON.parse(localStorage.getItem('pwgame:'+GAME.date+':'+GAME.club)||'null');if(s)pwDiagnostic(s.done?'restored_completed':'restored_in_progress');}catch(e){pwDiagnostic('storage_error');}
  pwDiagnostic('page_open');
- addEventListener('pagehide',()=>{if(typeof done!=='undefined'&&!done)pwDiagnostic('left_after_'+Math.max(0,Math.min(5,attempts))+'_guesses');});
+ addEventListener('pagehide',()=>{if(typeof S!=='undefined'&&S&&!S.done)pwDiagnostic('left_after_'+Math.max(0,Math.min(5,S.attempts|0))+'_guesses');});
 })();
