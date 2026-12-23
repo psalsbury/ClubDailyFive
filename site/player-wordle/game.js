@@ -46,6 +46,10 @@ function know(){
   const green=S.guesses.some(g=>g.marks.nationality==='green');
   if(!green)nat=nat?nat+', not '+[...new Set(wrong)].join(' or '):not.length?'Not '+not.join(' or '):'';
   const bits=[['Age',say(range('debut_age',2),14)],['',pos.length<4?pos.map(p=>POS[p]).join(' or '):''],['',nat],['Debut',say(range('debut_year',2),1900,' or later',' or earlier')],['Past clubs',say(range('prior_clubs',1),0)]].filter(b=>b[1]);
+  // Say why a range starts further away than the arrow suggests: only when a grey age or year set it.
+  const grey=k=>{const r=range(k,2);return r[0]!==r[1]&&S.guesses.some(g=>{const v=Number(g.values[k]),d=g.dir?.[k]||0;return g.marks[k]!=='green'&&g.marks[k]!=='amber'&&(d>0&&r[0]===v+3||d<0&&r[1]===v-3)})};
+  const ga=grey('debut_age'),gy=grey('debut_year');
+  el('knowNote').hidden=!ga&&!gy;el('knowNote').textContent='Grey '+(ga&&gy?'age or year':ga?'age':'year')+' = more than 2 years out';
   box.hidden=!bits.length;el('knowList').innerHTML=bits.map(b=>'<span>'+(b[0]?'<small>'+b[0]+'</small> ':'')+esc(b[1])+'</span>').join('');
 }
 

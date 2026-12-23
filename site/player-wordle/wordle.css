@@ -33,6 +33,7 @@
 .pwknow{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#111c31;border:1px solid #33445f;text-align:left}
 .pwknow[hidden]{display:none}.pwknow h2{margin:0 0 7px;font-size:.82rem;color:#ffcc33}
 #knowList{display:flex;flex-wrap:wrap;gap:6px}#knowList span{background:#22314a;border-radius:8px;padding:4px 9px;font-size:.88rem;font-weight:700}#knowList small{color:#a9b2c4;font-weight:600}
+#knowNote{margin:8px 0 0;font-size:.8rem;color:#a9b2c4}#knowNote[hidden]{display:none}
 #hintBtn{border:1px solid #ffcc33;background:transparent;color:#ffcc33;border-radius:999px;min-height:36px;padding:0 14px;font:700 .84rem inherit;font-family:inherit;cursor:pointer}
 #hintBtn[hidden],#hintText[hidden]{display:none}#hintText{color:#ffcc33}
 #result{padding:18px 16px;border-radius:18px;background:#111c31;border:1px solid #33445f;margin:16px 0 0!important}#result[hidden]{display:none}
