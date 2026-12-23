@@ -107,7 +107,7 @@ if (!$club && $selectedGame !== '') {
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icon-192.png">
-<?php if (!$club): ?><link rel="stylesheet" href="/assets/game-hub.css?v=20261222-1"><?php endif ?>
+<?php if (!$club): ?><link rel="stylesheet" href="/assets/game-hub.css?v=20261223-1"><?php endif ?>
 <script src="/pwa.js" defer></script><script src="/engagement.js?v=2"></script>
 <link rel="canonical" href="<?= h($canonicalUrl) ?>">
 <title><?= h($pageTitle) ?></title>
@@ -215,24 +215,26 @@ setInterval(checkDay,30000);
 <?php if (!$club && $slug !== ''): ?>
 <section class="empty"><h1>Club not found</h1><p>Choose one of the available clubs.</p><a class="again" href="/daily-football-quiz">Choose a club</a></section>
 <?php elseif (!$club && $selectedGame === ''): ?>
-<section class="game-home-intro" aria-labelledby="homeTitle"><p class="live-pill"><span class="live-dot" aria-hidden="true"></span><span class="live-long">Today’s games are live</span><span class="live-short">Live now</span><span class="next-round" id="nextRound" hidden></span></p><h1 id="homeTitle">Your club. Your daily challenge.</h1><p class="intro-sub"><?php $leagueCounts = array_count_values(array_column($clubs, 'league')); ?>Two free football games for <?= (int)($leagueCounts['premier-league'] ?? 0) ?> Premier League and <?= (int)($leagueCounts['championship'] ?? 0) ?> Championship clubs.</p></section>
-<nav class="quick-play" aria-label="Quick play"><a class="quick-club" id="myClub" hidden><img alt="" width="32" height="32"><span></span><b aria-hidden="true">→</b></a><?php foreach (cdf_mixes() as $m): ?><a href="<?= h(cdf_quiz_path($m['slug'])) ?>"><span><?= h($m['name']) ?> quiz</span><b aria-hidden="true">→</b></a><?php endforeach ?></nav>
+<section class="home-head" aria-labelledby="homeTitle"><h1 id="homeTitle">Today’s football games</h1><p id="nextRound" hidden></p></section>
+<p class="my-club" id="myClub" hidden><img alt="" width="26" height="26"><strong></strong><a href="/daily-football-quiz">Change club</a></p>
 <section class="game-tiles" aria-label="Choose your daily football game">
-<a class="game-tile tile-daily" href="/daily-football-quiz" aria-labelledby="dailyTileTitle"><div class="tile-art"><img src="/assets/games/daily-five-887.webp" srcset="/assets/games/daily-five-560.webp 560w,/assets/games/daily-five-887.webp 887w" sizes="(max-width:600px) calc(100vw - 28px),540px" width="887" height="887" alt="Daily Five quiz: a clipboard of five ticked answers beside a football under stadium floodlights" fetchpriority="high"><span class="tile-badge">5 questions</span></div><div class="tile-copy"><h2 id="dailyTileTitle">Daily Five</h2><p>Five questions on your club. Can you score a perfect 5/5?</p><span class="tile-action">Play<span class="action-game">Daily Five</span><span aria-hidden="true">→</span></span></div></a>
-<a class="game-tile tile-wordle" href="/player-wordle-game" aria-labelledby="wordleTileTitle"><div class="tile-art"><img src="/assets/games/player-wordle-887.webp" srcset="/assets/games/player-wordle-560.webp 560w,/assets/games/player-wordle-887.webp 887w" sizes="(max-width:600px) calc(100vw - 28px),540px" width="887" height="887" alt="Player Wordle: a mystery shirt with a question mark above green, amber and grey clue tiles" fetchpriority="high"><span class="tile-badge">5 guesses</span></div><div class="tile-copy"><h2 id="wordleTileTitle">Player Wordle</h2><p>One mystery player. Crack the coloured clues to work out who.</p><span class="tile-action">Play<span class="action-game">Player Wordle</span><span aria-hidden="true">→</span></span></div></a>
+<a class="game-tile tile-daily" href="/daily-football-quiz" aria-labelledby="dailyTileTitle"><div class="tile-art"><img src="/assets/games/daily-five-887.webp" srcset="/assets/games/daily-five-560.webp 560w,/assets/games/daily-five-887.webp 887w" sizes="(max-width:600px) calc(100vw - 28px),540px" width="887" height="887" alt="Daily Five quiz: a clipboard of five ticked answers beside a football under stadium floodlights" fetchpriority="high"></div><div class="tile-copy"><h2 id="dailyTileTitle">Daily Five</h2><p>Five questions on your club.</p><span class="tile-action">Play<span class="action-game">Daily Five</span><span aria-hidden="true">→</span></span></div></a>
+<a class="game-tile tile-wordle" href="/player-wordle-game" aria-labelledby="wordleTileTitle"><div class="tile-art"><img src="/assets/games/player-wordle-887.webp" srcset="/assets/games/player-wordle-560.webp 560w,/assets/games/player-wordle-887.webp 887w" sizes="(max-width:600px) calc(100vw - 28px),540px" width="887" height="887" alt="Player Wordle: a mystery shirt with a question mark above green, amber and grey clue tiles" fetchpriority="high"></div><div class="tile-copy"><h2 id="wordleTileTitle">Player Wordle</h2><p>Guess the mystery player.</p><span class="tile-action">Play<span class="action-game">Player Wordle</span><span aria-hidden="true">→</span></span></div></a>
 </section>
-<section class="club-strip" aria-labelledby="clubStripTitle"><h2 id="clubStripTitle">A new challenge for every club, every day</h2><div class="crest-marquee" aria-hidden="true"><div class="crest-track"><?php for ($loop = 0; $loop < 2; $loop++): foreach ($clubs as $c): ?><img<?= $loop ? ' class="crest-repeat"' : '' ?> src="<?= h(preg_replace('#^/assets/crests/([a-z0-9-]+)\.png$#', '/assets/crests-thumbs/$1.webp', (string)$c['logo_path'])) ?>" alt="" width="48" height="48" loading="lazy" decoding="async"><?php endforeach; endfor ?></div></div></section>
+<p class="more-quizzes"><?php foreach (cdf_mixes() as $i => $m): ?><?= $i === array_key_first(cdf_mixes()) ? '' : ' · ' ?><a href="<?= h(cdf_quiz_path($m['slug'])) ?>"><?= h($m['name']) ?> quiz</a><?php endforeach ?></p>
 <script>
 (()=>{const el=document.getElementById('nextRound');if(!el)return;
 function tick(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
  const left=1440-(Number(p.hour)*60+Number(p.minute)),h=Math.floor(left/60),m=left%60;
- el.textContent=' · next round in '+(h?h+'h ':'')+m+'m';el.hidden=false}
+ el.textContent='New in '+(h?h+'h ':'')+m+'m';el.hidden=false}
 tick();setInterval(tick,30000)})();
-// Returning players: straight back to their club, with today's score once played.
+// Returning players: both games open at their own club, with today's quiz score once played.
 (()=>{let slug='';try{slug=localStorage.getItem('cdf:my-club')||''}catch(e){}
-const clubs=<?= json_encode(array_combine(array_column($clubs,'slug'),array_map(fn($c)=>[$c['name'],$c['logo_path']],$clubs)), JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>,c=clubs[slug],el=document.getElementById('myClub');if(!c)return;
-const show=()=>{const r=clubResult(slug,c[0]);el.querySelector('span').textContent=r?c[0]+': '+r.score+'/5 today':'Play today’s '+c[0]+' quiz'};
-el.href='/daily-five/'+slug;el.querySelector('img').src=c[1];show();el.hidden=false;window.addEventListener('pageshow',show)})();
+const clubs=<?= json_encode(array_combine(array_column($clubs,'slug'),array_map(fn($c)=>[$c['name'],$c['logo_path'],isset($wordleReady[wordleSlug($c['slug'])])?wordleSlug($c['slug']):''],$clubs)), JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) ?>,c=clubs[slug],el=document.getElementById('myClub');if(!c)return;
+const daily=document.querySelector('.tile-daily'),text=daily.querySelector('p'),plain=text.textContent;
+const show=()=>{const r=clubResult(slug,c[0]);text.textContent=r?'You got '+r.score+'/5 today.':plain};
+daily.href='/daily-five/'+slug;if(c[2])document.querySelector('.tile-wordle').href='/player-wordle/'+c[2];
+el.querySelector('img').src=c[1];el.querySelector('strong').textContent=c[0];show();el.hidden=false;window.addEventListener('pageshow',show)})();
 </script>
 <?php elseif (!$club): ?>
 <nav class="hub-back" aria-label="Back to games"><a href="/">← Games</a></nav>
@@ -447,7 +449,7 @@ window.addEventListener('pageshow',()=>{const r=readDailyResult();if(r)showResul
 <p>No account is needed. Progress is stored in this browser, so clearing browser storage or switching devices can reset your local record.</p>
 </details></section>
 <?php endif ?>
-<footer class="foot"><nav class="foot-links" aria-label="Site information"><a href="/daily-football-quiz">Football quiz</a><a href="/player-wordle-game">Player Wordle</a><a href="/leagues">Leagues</a><a href="/club-table">Club table</a><a href="/about">About</a><a href="/how-it-works">How it works</a><a href="/privacy">Privacy Policy</a><a href="/contact">Contact</a></nav><span>Independent supporter quiz. Not affiliated with or endorsed by the Premier League or any club.</span><p class="sistersite" style="margin:10px 0 0;font-size:12px;line-height:1.6;color:inherit">More football fun: <a href="https://predictioncomp.com/" style="color:inherit;text-decoration:underline;text-underline-offset:3px">PredictionComp</a> · predict Premier League scores &amp; beat the bots</p></footer>
+<footer class="foot"><nav class="foot-links" aria-label="Site information"><?php if ($club || $selectedGame !== ''): ?><a href="/daily-football-quiz">Football quiz</a><a href="/player-wordle-game">Player Wordle</a><?php endif ?><a href="/leagues">Leagues</a><a href="/club-table">Club table</a><a href="/about">About</a><a href="/how-it-works">How it works</a><a href="/privacy">Privacy Policy</a><a href="/contact">Contact</a></nav><span>Independent supporter quiz. Not affiliated with or endorsed by the Premier League or any club.</span><p class="sistersite" style="margin:10px 0 0;font-size:12px;line-height:1.6;color:inherit">More football fun: <a href="https://predictioncomp.com/" style="color:inherit;text-decoration:underline;text-underline-offset:3px">PredictionComp</a> · predict Premier League scores &amp; beat the bots</p></footer>
 <div class="info-modal" id="infoModal" hidden aria-hidden="true"><article class="info-dialog" role="dialog" aria-modal="true" aria-labelledby="infoTitle"><button class="info-close" id="infoClose" type="button" aria-label="Close">×</button><div id="infoContent"></div></article></div>
 <script>
 (()=>{const modal=document.getElementById('infoModal'),content=document.getElementById('infoContent'),close=document.getElementById('infoClose');let scrollY=0,lastFocus=null;
