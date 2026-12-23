@@ -1,0 +1,50 @@
+/* Player Wordle game (redesign, Dec 2026). Loaded after style.css. */
+.game{max-width:560px;padding:14px 14px 30px}
+.pwh{display:flex;align-items:center;gap:12px;text-align:left;margin:0 0 12px}
+.pwh img{width:46px;height:46px;object-fit:contain;flex:none}
+.pwh div{flex:1;min-width:0}
+.pwh h1{margin:0;font-size:1.35rem;line-height:1.15;letter-spacing:-.02em}
+.pwh p{margin:2px 0 0;color:#a9b2c4;font-size:.86rem}
+.pwh .guide-replay{flex:none;margin:0;min-height:44px;padding:0 14px;border:1px solid #33445f;border-radius:999px;background:#111c31;text-decoration:none;font-weight:700;font-size:.85rem}
+.search{margin:0 0 12px;max-width:none}
+.search input{border:2px solid #ffcc33;border-radius:14px;box-shadow:none;padding:15px 16px;font-size:17px;background:#0b1628}
+.search input:focus-visible{outline:3px solid rgba(255,204,51,.35);outline-offset:2px}
+#suggestions{top:calc(100% + 6px);background:#16233a;border-radius:14px;border:0;max-height:min(320px,45dvh);overflow:auto}
+#suggestions:not(:empty){border:1px solid #435571}
+#suggestions button{background:transparent;color:#f7f8fc;border-bottom:1px solid #26364f;padding:13px 16px;min-height:46px;font:600 1rem inherit;font-family:inherit;cursor:pointer}
+#suggestions button:last-child{border:0}#suggestions button:hover,#suggestions button.on{background:#24375a}
+#suggestions button[disabled]{opacity:.45;cursor:default}#suggestions p{margin:0;padding:14px 16px;color:#a9b2c4;text-align:left}
+.pwstat{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;margin:0 2px 8px;font-size:.88rem;color:#c1c8d5;font-weight:700}
+.pwstat .last{color:#ffcc33}
+.pwhead,.pwrow{display:grid;grid-template-columns:.8fr .8fr 1.25fr 1fr .8fr;gap:5px}
+.pwhead{margin:0 0 6px;color:#a9b2c4;font-size:.72rem;font-weight:700;line-height:1.15;align-items:end}
+.pwrow{margin:0 0 9px}
+.pwname{grid-column:1/-1;text-align:left;font-size:.9rem;font-weight:700;color:#f7f8fc;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pwc{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border-radius:10px;background:#0b1628;border:1px solid #26364f;color:#fff;padding:3px 2px;min-width:0}
+.pwc b{font-size:1.12rem;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}.pwc.nat b{font-size:.84rem;overflow-wrap:anywhere;hyphens:auto}
+.pwc i{font-style:normal;font-size:.8rem;line-height:1;margin-top:3px}
+.pwc.green{background:#1f8a4f!important;border-color:#2fae68}.pwc.amber{background:#b8860b!important;border-color:#dba51f}.pwc.miss{background:#36415a!important;border-color:#4a5877}
+.pwrow.empty .pwname{color:#5d6c87}.pwrow.empty .pwc{min-height:34px}.pwrow.next .pwc{border-color:#56688a;border-style:dashed}.pwrow.next .pwname{color:#a9b2c4}
+.pwrow.won .pwname{color:#55df9d}
+.pwrow.fresh .pwc{animation:pwflip .45s both;animation-delay:calc(var(--i)*.13s)}
+@keyframes pwflip{0%{transform:rotateX(90deg);opacity:0}100%{transform:none;opacity:1}}
+.pwlegend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:10px 0 0;padding:0;color:#a9b2c4;font-size:.82rem;font-weight:600}
+.pwlegend[hidden]{display:none}.pwlegend i{font-style:normal;display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.pwknow{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#111c31;border:1px solid #33445f;text-align:left}
+.pwknow[hidden]{display:none}.pwknow h2{margin:0 0 7px;font-size:.82rem;color:#ffcc33}
+#knowList{display:flex;flex-wrap:wrap;gap:6px}#knowList span{background:#22314a;border-radius:8px;padding:4px 9px;font-size:.88rem;font-weight:700}#knowList small{color:#a9b2c4;font-weight:600}
+#hintBtn{border:1px solid #ffcc33;background:transparent;color:#ffcc33;border-radius:999px;min-height:36px;padding:0 14px;font:700 .84rem inherit;font-family:inherit;cursor:pointer}
+#hintBtn[hidden],#hintText[hidden]{display:none}#hintText{color:#ffcc33}
+#result{padding:18px 16px;border-radius:18px;background:#111c31;border:1px solid #33445f;margin:16px 0 0!important}#result[hidden]{display:none}
+#result .pwr-k{margin:0;color:#ffcc33;font-weight:800;font-size:1rem}body.game-complete #result h2{font-size:1.7rem;margin:4px 0 12px}
+.pwr-v{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.pwr-v span{background:#1c6b42;border-radius:9px;padding:7px 2px;min-width:0}.pwr-v small{display:block;font-size:.66rem;color:#d5f3e2}.pwr-v b{font-size:.84rem}.pwr-v{grid-template-columns:.8fr .8fr 1.25fr .9fr .9fr!important}
+body.game-complete #result .pwr-g{font-size:1.15rem;line-height:1.2;letter-spacing:2px;margin:14px 0}
+.pwr-s{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.pwr-s span{color:#a9b2c4;font-size:.8rem}.pwr-s b{display:block;color:#fff;font-size:1.4rem;line-height:1.15}
+.pwr-d div{display:flex;align-items:center;gap:8px;margin:3px 0}.pwr-d small{width:10px;color:#a9b2c4}.pwr-d i{font-style:normal;background:#36415a;border-radius:5px;text-align:right;padding:1px 7px;font-size:.8rem;font-weight:800;min-width:22px}.pwr-d i.me{background:#1f8a4f}
+body.game-complete #share{background:#ffcc33;color:#07101e;font-size:1rem;margin-top:14px;width:100%}
+body.game-complete .choose-club,.other-game{width:100%;margin-top:10px;border-color:#33445f!important;background:#111c31;font-weight:700;font-size:.95rem;min-height:50px!important;display:flex;align-items:center;justify-content:center}
+.choose-club span{color:#ffcc33}
+.pwnext{color:#a9b2c4;margin:14px 0 0;font-size:.92rem}.pwnext[hidden]{display:none}.pwnext b{color:#fff;font-variant-numeric:tabular-nums}.pwnext a{color:#ffcc33}
+.wordle-about{width:min(560px,calc(100% - 28px))}
+@media (max-width:360px){.pwc b{font-size:.98rem}.pwc.nat b{font-size:.74rem}.pwhead{font-size:.66rem}}
+@media (prefers-reduced-motion:reduce){.pwrow.fresh .pwc{animation:none}}
