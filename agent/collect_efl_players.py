@@ -35,6 +35,7 @@ def audit_hull(c):
     for pid,name,position in c.execute('select id,name,position from players where club_id=?',(cid,)).fetchall():
         pos=records.get(normalized(name))
         if not pos:continue
+        if c.execute("select 1 from position_overrides where player_id=? and reason like 'Owner:%'",(pid,)).fetchone():continue  # Pete's own correction wins
         matched+=1;changed+=pos!=position;protect(c,pid,pos,url,'Hull City historical archive: prominent position while at Hull')
     c.commit();print('HULL POSITIONS matched',matched,'corrected',changed,flush=True)
     row=c.execute("select id,position from players where club_id=? and name='Markus Henriksen'",(cid,)).fetchone()
